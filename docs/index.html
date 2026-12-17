@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>けんちゃんのナンバークラフト</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/index-BDLPNU86.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DPbAlx2z.css">
+  </head>
+  <body>
+    <div id="game-root">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- クロスヘア（中央照準モード / PCモード時のみ表示） -->
+      <div id="crosshair" class="hidden" aria-hidden="true"></div>
+
+      <!-- 長押し破壊プログレスリング（マイクラ iPad 風） -->
+      <div id="break-ring" class="break-ring hidden" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="68" height="68">
+          <circle class="break-ring-bg" cx="32" cy="32" r="26" />
+          <circle id="break-ring-progress" class="break-ring-fg" cx="32" cy="32" r="26" />
+        </svg>
+      </div>
+
+      <!-- 左上ステータス HUD -->
+      <div id="hud-top-left" class="hud-panel">
+        <div class="status-row">
+          <span class="badge" id="mode-badge">🚶 あるく</span>
+          <span class="badge badge-style" id="style-badge">いろブロック</span>
+        </div>
+        <div class="stats-line">
+          <span id="coords-text">X: 15  Y: 1  Z: 22</span>
+          <span class="divider">|</span>
+          <span id="block-count-text">ブロック: 0</span>
+        </div>
+      </div>
+
+      <!-- 上部中央クイックバー（iPad 用メニュー・みため・飛行ボタン） -->
+      <div id="hud-top-center" class="top-action-bar hidden">
+        <button id="btn-top-menu" type="button" class="top-btn" aria-label="メニューを開く">
+          ⏸ メニュー
+        </button>
+        <button id="btn-top-style" type="button" class="top-btn" aria-label="ブロックの見た目を切り替える">
+          🎨 みため
+        </button>
+        <button id="btn-top-fly" type="button" class="top-btn" aria-label="飛行モードを切り替える">
+          🕊 とぶ
+        </button>
+      </div>
+
+      <!-- 右上ミニ操作ガイド（タップまたは H で開閉） -->
+      <div id="hud-top-right" class="hud-panel collapsed">
+        <button id="btn-guide-toggle" type="button" class="guide-title">
+          <span>あそびかた</span>
+          <span class="key-mini">?</span>
+        </button>
+        <ul class="guide-list" id="guide-list">
+          <li><span class="key">左パッド</span> 移動・しゃがみ</li>
+          <li><span class="key">画面ドラッグ</span> まわりを見る</li>
+          <li><span class="key">タップ</span> ブロックをおく</li>
+          <li><span class="key">ながおし</span> ブロックをこわす</li>
+          <li><span class="key">⬆ 2回</span> とぶ / おりる</li>
+          <li><span class="key">下バー</span> 1〜9 ブロック選択</li>
+        </ul>
+      </div>
+
+      <!-- トースト通知 -->
+      <div id="toast" class="toast" aria-live="polite"></div>
+
+      <!-- マイクラ iPad 風タッチ操作コントローラー -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <!-- 左下：クラシック十字キー（スライド斜め移動対応） -->
+        <div id="touch-dpad" class="touch-dpad" aria-label="移動十字キー">
+          <div class="dpad-cell dpad-corner" data-dpad="up-left">↖</div>
+          <div class="dpad-cell dpad-btn" data-dpad="up">▲</div>
+          <div class="dpad-cell dpad-corner" data-dpad="up-right">↗</div>
+
+          <div class="dpad-cell dpad-btn" data-dpad="left">◀</div>
+          <button type="button" class="dpad-cell dpad-center" data-dpad="sneak" aria-label="しゃがむ">
+            ◇
+          </button>
+          <div class="dpad-cell dpad-btn" data-dpad="right">▶</div>
+
+          <div class="dpad-cell dpad-empty"></div>
+          <div class="dpad-cell dpad-btn" data-dpad="down">▼</div>
+          <div class="dpad-cell dpad-empty"></div>
+        </div>
+
+        <!-- 左下：バーチャルジョイスティック -->
+        <div id="touch-joystick" class="touch-joystick hidden" aria-label="移動スティック">
+          <div class="joystick-ring"></div>
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+
+        <!-- 右下アクション群 -->
+        <div class="touch-right-cluster">
+          <!-- ボタン操作（クロスヘア）モード用の おく / こわす -->
+          <div id="touch-crosshair-actions" class="touch-crosshair-actions hidden">
+            <button id="btn-touch-break" type="button" class="mc-btn mc-btn-break">
+              <span class="mc-icon">⛏</span>
+              <span class="mc-label">こわす</span>
+            </button>
+            <button id="btn-touch-place" type="button" class="mc-btn mc-btn-place">
+              <span class="mc-icon">🧱</span>
+              <span class="mc-label">おく</span>
+            </button>
+          </div>
+
+          <!-- 通常歩行時：ジャンプ（2回タップで飛行）＋ジョイスティック用しゃがみ -->
+          <div id="touch-actions-walk" class="touch-actions-col">
+            <button id="btn-touch-sneak-side" type="button" class="mc-btn mc-btn-sub hidden">
+              <span class="mc-icon">◇</span>
+              <span class="mc-label">しゃがむ</span>
+            </button>
+            <button id="btn-touch-jump" type="button" class="mc-btn mc-btn-jump" aria-label="ジャンプ（2回タップで飛行）">
+              <span class="mc-icon">▲</span>
+              <span class="mc-label">ジャンプ</span>
+            </button>
+          </div>
+
+          <!-- 飛行中：上昇 / おりる / 下降（マイクラ iPad 仕様） -->
+          <div id="touch-actions-fly" class="touch-actions-col hidden">
+            <button id="btn-fly-up" type="button" class="mc-btn mc-btn-fly">
+              <span class="mc-icon">▲</span>
+              <span class="mc-label">うえ</span>
+            </button>
+            <button id="btn-fly-land" type="button" class="mc-btn mc-btn-fly-mid">
+              <span class="mc-icon">🕊</span>
+              <span class="mc-label">おりる</span>
+            </button>
+            <button id="btn-fly-down" type="button" class="mc-btn mc-btn-fly">
+              <span class="mc-icon">▼</span>
+              <span class="mc-label">した</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下部ホットバー（ナンバーブロックス 1〜9） -->
+      <div id="hud-bottom">
+        <div id="selected-label" class="selected-label">1 — イチ（あか）</div>
+        <div id="hotbar" class="hotbar" role="toolbar" aria-label="ナンバーブロックス選択"></div>
+      </div>
+
+      <!-- スタート / ポーズメニュー オーバーレイ -->
+      <div id="menu-overlay" class="menu-overlay">
+        <div class="menu-card">
+          <div class="logo-blocks" aria-hidden="true">
+            <span style="background:#E52521">1</span>
+            <span style="background:#F58220">2</span>
+            <span style="background:#FFD200;color:#4A3800">3</span>
+            <span style="background:#3BB54A">4</span>
+            <span style="background:#29ABE2">5</span>
+            <span style="background:#6E3BA8">6</span>
+            <span class="rainbow-chip">7</span>
+            <span style="background:#E61E8C">8</span>
+            <span class="grey3-chip">9</span>
+          </div>
+          <h1 class="menu-title">けんちゃんのナンバークラフト</h1>
+          <p class="menu-subtitle">30×30 の世界で 1〜9 のブロックを自由につみあげよう！</p>
+
+          <button id="btn-play" class="btn-primary">
+            <span class="play-icon">▶</span>
+            <span id="btn-play-text">あそぶ！</span>
+          </button>
+
+          <div class="menu-section">
+            <div class="section-label">ブロックのみため</div>
+            <div id="style-selector" class="pill-group"></div>
+          </div>
+
+          <div class="menu-section">
+            <div class="section-label">iPad タッチそうさ（マイクラ方式）</div>
+            <div class="control-settings-grid">
+              <div>
+                <div class="sub-label">いどうパッド</div>
+                <div id="move-style-selector" class="pill-group pill-group-3">
+                  <button type="button" class="pill-btn" data-move-style="dpad">十字キー</button>
+                  <button type="button" class="pill-btn" data-move-style="joystick">スティック</button>
+                  <button type="button" class="pill-btn" data-move-style="pc">PCマウス</button>
+                </div>
+              </div>
+              <div>
+                <div class="sub-label">ブロックのおきかた</div>
+                <div id="interaction-mode-selector" class="pill-group pill-group-2">
+                  <button type="button" class="pill-btn" data-interaction="touch">タップでおく・長押しでこわす</button>
+                  <button type="button" class="pill-btn" data-interaction="crosshair">中央照準＋ボタン</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="menu-section">
+            <div class="section-label">ワールドそうさ</div>
+            <div class="action-grid">
+              <button id="btn-staircase" class="btn-secondary">🌈 1〜9 階段</button>
+              <button id="btn-respawn" class="btn-secondary">🏠 スタートに戻る</button>
+              <button id="btn-clear" class="btn-danger">🧹 ぜんぶ消す</button>
+            </div>
+          </div>
+
+          <div class="menu-section menu-row-split">
+            <label class="setting-item">
+              <span>🔊 効果音</span>
+              <input id="toggle-sound" type="checkbox" checked />
+            </label>
+            <label class="setting-item sensitivity-item">
+              <span>👆 視点の速さ</span>
+              <input id="slider-sensitivity" type="range" min="0.5" max="2.5" step="0.1" value="1.0" />
+            </label>
+          </div>
+
+          <div class="menu-section save-bar">
+            <span id="save-status" class="save-status">💾 変更は自動で保存されます</span>
+            <div class="save-buttons">
+              <button id="btn-export" class="btn-mini">書き出し</button>
+              <button id="btn-import" class="btn-mini">読み込み</button>
+              <input id="file-import" type="file" accept=".json,application/json" hidden />
+            </div>
+          </div>
+
+          <div class="controls-summary">
+            <span><b>左パッド</b> 移動/しゃがみ</span>
+            <span><b>ドラッグ</b> 視点移動</span>
+            <span><b>タップ</b> 置く</span>
+            <span><b>長押し</b> 壊す</span>
+            <span><b>ジャンプ×2</b> 飛行</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>

@@ -1,0 +1,989 @@
+:root {
+  --bg-panel: rgba(20, 26, 38, 0.72);
+  --border-panel: rgba(255, 255, 255, 0.2);
+  --text-main: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.8);
+  --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#game-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: #7ec8ff;
+  font-family: 'M PLUS Rounded 1c', 'Fredoka', 'Segoe UI', sans-serif;
+  color: var(--text-main);
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* クロスヘア（中央照準モード / PCモード用） */
+#crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 20;
+}
+
+#crosshair::before,
+#crosshair::after {
+  content: '';
+  position: absolute;
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75);
+  border-radius: 1px;
+}
+
+#crosshair::before {
+  top: 50%;
+  left: 2px;
+  right: 2px;
+  height: 2.5px;
+  transform: translateY(-50%);
+}
+
+#crosshair::after {
+  left: 50%;
+  top: 2px;
+  bottom: 2px;
+  width: 2.5px;
+  transform: translateX(-50%);
+}
+
+/* マイクラ iPad 風の長押し破壊プログレスリング */
+.break-ring {
+  position: fixed;
+  width: 68px;
+  height: 68px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 35;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+.break-ring svg {
+  transform: rotate(-90deg);
+}
+
+.break-ring-bg {
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 6;
+}
+
+.break-ring-fg {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+
+/* HUD 共通パネル */
+.hud-panel {
+  position: fixed;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border-panel);
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  z-index: 15;
+}
+
+#hud-top-left {
+  top: calc(10px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.badge.flying {
+  background: rgba(41, 171, 226, 0.9);
+}
+
+.badge.sneaking {
+  background: rgba(245, 130, 32, 0.9);
+}
+
+.badge-style {
+  background: rgba(110, 59, 168, 0.78);
+}
+
+.stats-line {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-line .divider {
+  margin: 0 6px;
+  opacity: 0.45;
+}
+
+/* 上部中央クイックバー（マイクラ iPad の上部メニューバー風） */
+.top-action-bar {
+  position: fixed;
+  top: calc(10px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 26;
+}
+
+.top-btn {
+  padding: 8px 13px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(20, 26, 38, 0.76);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.26);
+  touch-action: manipulation;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.top-btn:active {
+  transform: scale(0.95);
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.top-btn.active {
+  background: rgba(41, 171, 226, 0.88);
+  border-color: #ffffff;
+}
+
+/* 右上ガイド（タップで開閉） */
+#hud-top-right {
+  top: calc(10px + var(--safe-top));
+  right: calc(12px + var(--safe-right));
+  padding: 7px 11px;
+  pointer-events: auto;
+  max-width: 215px;
+}
+
+#hud-top-right.collapsed .guide-list {
+  display: none;
+}
+
+.guide-title {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #ffe87a;
+  cursor: pointer;
+}
+
+#hud-top-right:not(.collapsed) .guide-title {
+  margin-bottom: 6px;
+}
+
+.guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.key,
+.key-mini,
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-family: 'Fredoka', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.key {
+  margin-right: 4px;
+}
+
+/* トースト通知（上部バーの下に出て重ならない） */
+.toast {
+  position: fixed;
+  top: calc(56px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(18, 24, 36, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  z-index: 40;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.toast.menu-mode {
+  top: calc(10px + var(--safe-top));
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ===== マイクラ iPad 風タッチ操作コントローラー ===== */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+}
+
+/* 左下：クラシック十字キー */
+.touch-dpad {
+  position: fixed;
+  left: calc(18px + var(--safe-left));
+  bottom: calc(20px + var(--safe-bottom));
+  width: 174px;
+  height: 174px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 5px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.dpad-cell {
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.92);
+  transition: transform 0.06s ease, background 0.08s ease;
+}
+
+.dpad-btn {
+  background: rgba(22, 30, 44, 0.56);
+  border: 2px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 4px 10px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(4px);
+}
+
+.dpad-corner {
+  background: rgba(22, 30, 44, 0.24);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.dpad-center {
+  background: rgba(22, 30, 44, 0.62);
+  border: 2px solid rgba(255, 255, 255, 0.34);
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.dpad-center.active {
+  background: rgba(245, 130, 32, 0.85);
+  border-color: #ffffff;
+  box-shadow: 0 0 12px rgba(245, 130, 32, 0.6);
+}
+
+.dpad-btn.pressed,
+.dpad-corner.pressed {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: #ffffff;
+  color: #161e2e;
+  transform: scale(0.95);
+}
+
+.dpad-empty {
+  pointer-events: none;
+}
+
+/* 左下：バーチャルジョイスティック */
+.touch-joystick {
+  position: fixed;
+  left: calc(24px + var(--safe-left));
+  bottom: calc(24px + var(--safe-bottom));
+  width: 154px;
+  height: 154px;
+  border-radius: 50%;
+  background: rgba(22, 30, 44, 0.44);
+  border: 2.5px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  backdrop-filter: blur(4px);
+}
+
+.touch-joystick.sprinting {
+  border-color: #ffe87a;
+  box-shadow: 0 0 18px rgba(255, 232, 122, 0.45);
+}
+
+.joystick-ring {
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.25);
+  pointer-events: none;
+}
+
+.joystick-knob {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.92), rgba(215, 226, 242, 0.78));
+  border: 2.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 右下アクション群（ジャンプ・飛行・しゃがみ・おく/こわす） */
+.touch-right-cluster {
+  position: fixed;
+  right: calc(20px + var(--safe-right));
+  bottom: calc(22px + var(--safe-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.touch-actions-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.touch-crosshair-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.mc-btn {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  background: rgba(22, 30, 44, 0.58);
+  color: #ffffff;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 6px 14px rgba(0, 0, 0, 0.28);
+  touch-action: none;
+  transition: transform 0.06s ease, background 0.08s ease;
+}
+
+.mc-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.mc-label {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.92;
+}
+
+.mc-btn-jump {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+}
+
+.mc-btn-sub {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+}
+
+.mc-btn-sub.active {
+  background: rgba(245, 130, 32, 0.88);
+  border-color: #ffffff;
+}
+
+.mc-btn-fly {
+  width: 68px;
+  height: 58px;
+  border-radius: 15px;
+  background: rgba(26, 98, 148, 0.68);
+}
+
+.mc-btn-fly-mid {
+  width: 68px;
+  height: 46px;
+  border-radius: 13px;
+  background: rgba(22, 30, 44, 0.72);
+}
+
+.mc-btn-fly-mid .mc-icon {
+  font-size: 16px;
+}
+
+.mc-btn-place {
+  background: rgba(59, 181, 74, 0.72);
+}
+
+.mc-btn-break {
+  background: rgba(229, 37, 33, 0.68);
+}
+
+.mc-btn.pressed,
+.mc-btn:active {
+  background: rgba(255, 255, 255, 0.45);
+  border-color: #ffffff;
+  color: #161e2e;
+  transform: scale(0.93);
+}
+
+/* 下部ホットバー（1〜9） */
+#hud-bottom {
+  position: fixed;
+  bottom: calc(12px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 25;
+}
+
+.selected-label {
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: rgba(18, 24, 36, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.hotbar {
+  display: flex;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 15px;
+  background: rgba(20, 26, 38, 0.84);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.hotbar-slot {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.hotbar-slot:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hotbar-slot.active {
+  transform: translateY(-5px) scale(1.08);
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.24);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3), 0 8px 16px rgba(0, 0, 0, 0.4);
+  z-index: 2;
+}
+
+.hotbar-slot img {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+
+.slot-number {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(18, 24, 36, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+.hotbar-slot.active .slot-number {
+  background: #ffd200;
+  color: #2b2100;
+  border-color: #ffffff;
+}
+
+/* スタート / ポーズメニュー */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(13, 25, 42, 0.56);
+  backdrop-filter: blur(7px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(44px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+  z-index: 30;
+}
+
+.menu-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  background: rgba(22, 30, 46, 0.93);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 22px;
+  padding: 18px 22px 16px;
+  box-shadow: var(--shadow-soft);
+  text-align: center;
+}
+
+.logo-blocks {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.logo-blocks span {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.32), inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+.rainbow-chip {
+  background: linear-gradient(
+    180deg,
+    #e52521 0%,
+    #f58220 18%,
+    #ffd200 35%,
+    #3bb54a 52%,
+    #29abe2 68%,
+    #4f46a5 84%,
+    #9333ea 100%
+  );
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.grey3-chip {
+  background: linear-gradient(135deg, #555963 0%, #555963 33%, #8c929e 33%, #8c929e 66%, #c6cbd4 66%);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.menu-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.menu-subtitle {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #49cb5a 0%, #2f9e3e 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), 0 6px 18px rgba(47, 158, 62, 0.45);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.07);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.menu-section {
+  margin-top: 12px;
+  text-align: left;
+}
+
+.section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.sub-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.68);
+  margin-bottom: 5px;
+}
+
+.control-settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pill-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.pill-group-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.pill-btn {
+  padding: 8px 7px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.pill-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.pill-btn.active {
+  background: rgba(41, 171, 226, 0.38);
+  border-color: #6fd0fa;
+  box-shadow: 0 0 0 2px rgba(111, 208, 250, 0.25);
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.btn-secondary,
+.btn-danger {
+  padding: 9px 7px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.btn-danger {
+  background: rgba(229, 37, 33, 0.22);
+  border-color: rgba(255, 102, 98, 0.38);
+}
+
+.btn-danger:hover {
+  background: rgba(229, 37, 33, 0.38);
+}
+
+.menu-row-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.setting-item input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #3bb54a;
+  cursor: pointer;
+}
+
+.sensitivity-item {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.sensitivity-item input[type='range'] {
+  width: 115px;
+  accent-color: #29abe2;
+  cursor: pointer;
+}
+
+.save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.save-status {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.save-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-mini {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-mini:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.controls-summary {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.controls-summary b {
+  color: #ffe87a;
+}
+
+/* 狭めの画面（iPad縦向きや小窓）ではタッチパッドをホットバーより上に配置し、上部HUDの重なりも防止 */
+@media (max-width: 960px) {
+  .touch-dpad {
+    width: 152px;
+    height: 152px;
+    bottom: calc(96px + var(--safe-bottom));
+    left: calc(14px + var(--safe-left));
+  }
+  .touch-joystick {
+    width: 136px;
+    height: 136px;
+    bottom: calc(98px + var(--safe-bottom));
+    left: calc(18px + var(--safe-left));
+  }
+  .touch-right-cluster {
+    bottom: calc(98px + var(--safe-bottom));
+    right: calc(14px + var(--safe-right));
+  }
+  .hotbar-slot {
+    width: 44px;
+    height: 44px;
+  }
+  .mc-btn {
+    width: 64px;
+    height: 64px;
+  }
+  .mc-btn-jump {
+    width: 74px;
+    height: 74px;
+  }
+}
+
+@media (max-width: 840px) {
+  #hud-top-left {
+    padding: 6px 9px;
+  }
+  #hud-top-left .badge-style {
+    display: none;
+  }
+  #hud-top-left .stats-line {
+    font-size: 10.5px;
+  }
+  .top-btn {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  #hud-top-right.collapsed {
+    padding: 6px 8px;
+  }
+  #hud-top-right.collapsed .guide-title span:first-child {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .hotbar-slot {
+    width: 36px;
+    height: 36px;
+  }
+  .top-btn {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+  #hud-top-left .stats-line {
+    display: none;
+  }
+}
